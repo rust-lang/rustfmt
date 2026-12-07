@@ -899,7 +899,7 @@ fn print_mismatches<T: Fn(u32) -> String>(
 }
 
 fn read_config(filename: &Path) -> Result<Config, String> {
-    let sig_comments = read_significant_comments(filename)?;
+    let mut sig_comments = read_significant_comments(filename)?;
     let (edition, style_edition, version) = get_editions_from_comments(&sig_comments);
     // Look for a config file. If there is a 'config' property in the significant comments, use
     // that. Otherwise, if there are no significant comments at all, look for a config file with
@@ -919,6 +919,8 @@ fn read_config(filename: &Path) -> Result<Config, String> {
             version,
         )
     };
+
+    resolve_file_lines_directives(filename, &mut sig_comments)?;
 
     for (key, val) in &sig_comments {
         if key != "target" && key != "config" && key != "unstable" && key != "stable" {
@@ -956,6 +958,99 @@ fn read_config(filename: &Path) -> Result<Config, String> {
     }
 
     Ok(config)
+}
+
+/// Replaces the `file_lines` and `target_file_lines` test directives in
+/// `comments` with a `file_lines` entry holding the JSON format accepted by the
+/// `file_lines` config option.
+///
+/// Two directives are accepted: `file_lines` and `target_file_lines`. The
+/// former is applied to files under `tests/source` and the latter is applied to
+/// files under `tests/target` for idempotency tests.
+///
+/// For target files, if `file_lines` is specified but `target_file_lines` is
+/// not, an empty `file_lines` directive is generated. This effectively disables
+/// the idempotency check for file-lines tests that don't specify target lines.
+fn resolve_file_lines_directives(
+    filename: &Path,
+    comments: &mut HashMap<String, String>,
+) -> Result<(), String> {
+    // Remove the raw config options since they aren't valid inputs to rustfmt.
+    let file_lines = comments.remove("file_lines");
+    let target_file_lines = comments.remove("target_file_lines");
+
+    // Build the correct "file_lines" string from either "file_lines" or
+    // "target_file_lines" based on if we're looking at a source or target file.
+    if filename.starts_with("tests/target") {
+        if let Some(target_file_lines) = target_file_lines {
+            let json =
+                file_lines_directive_to_json(filename, "target_file_lines", &target_file_lines)?;
+            comments.insert("file_lines".into(), json);
+        } else if file_lines.is_some() {
+            comments.insert("file_lines".into(), "[]".into());
+        }
+    } else if filename.starts_with("tests/source") {
+        if let Some(file_lines) = file_lines {
+            let json = file_lines_directive_to_json(filename, "file_lines", &file_lines)?;
+            comments.insert("file_lines".into(), json);
+        }
+    }
+
+    Ok(())
+}
+
+/// Converts the value of a `file_lines` or `target_file_lines` test directive
+/// into the JSON format accepted by the `file_lines` config option. The
+/// directive is a list whose elements are either a single line number or a
+/// two-element list giving an inclusive range of lines, e.g. `[5,10,[15,20]]`
+/// selects lines 5, 10, and 15 through 20.
+fn file_lines_directive_to_json(
+    filename: &Path,
+    directive: &str,
+    value: &str,
+) -> Result<String, String> {
+    let err = |msg: &str| {
+        format!(
+            "`{}` has an invalid `{directive}` directive: {msg}. Expected a list \
+            of line numbers and `[start,end]` ranges, e.g. `[5,10,[15,20]]`",
+            filename.display(),
+        )
+    };
+
+    let line_number = |v: &serde_json::Value| {
+        v.as_u64()
+            .filter(|&n| n > 0)
+            .ok_or_else(|| err(&format!("`{v}` is not a positive line number")))
+    };
+
+    let elements: Vec<serde_json::Value> =
+        serde_json::from_str(value).map_err(|_| err("Invalid JSON list"))?;
+
+    let file = filename
+        .to_str()
+        .expect("Test file path should be valid utf-8");
+
+    let spans = elements
+        .iter()
+        .map(|element| {
+            let (lo, hi) = match element {
+                serde_json::Value::Array(range) => match range.as_slice() {
+                    [lo, hi] => (line_number(lo)?, line_number(hi)?),
+                    _ => return Err(err(&format!("Range `{element}` must have two elements"))),
+                },
+                _ => {
+                    let line = line_number(element)?;
+                    (line, line)
+                }
+            };
+            if lo > hi {
+                return Err(err(&format!("Range `{element}` has start after end")));
+            }
+            Ok(serde_json::json!({ "file": file, "range": [lo, hi] }))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(serde_json::Value::Array(spans).to_string())
 }
 
 fn format_file<P: Into<PathBuf>>(filepath: P, config: Config) -> (bool, SourceFile, FormatReport) {
