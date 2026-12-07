@@ -434,6 +434,11 @@ impl<'b, 'a: 'b> FmtVisitor<'a> {
             }
             self.last_pos = source!(self, block.span).lo();
         } else {
+            // We failed to rewrite the function signature so we need to just
+            // emit it verbatim. There may have been attributes before the
+            // signature in which case we want to also insert a newline before
+            // the indented signature.
+            self.format_missing_no_indent(source!(self, s).lo());
             self.format_missing(source!(self, block.span).lo());
         }
 
