@@ -1039,7 +1039,7 @@ fn rewrite_nested_use_tree(
         })
     });
 
-    let remaining_width = if has_nested_list {
+    let remaining_width = if has_nested_list && !context.config.nested_imports_single_line() {
         0
     } else {
         shape.width.saturating_sub(2)

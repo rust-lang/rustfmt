@@ -96,6 +96,8 @@ create_config! {
     // Imports
     imports_indent: ImportsIndent, false, "Indent of imports";
     imports_layout: ImportsLayout, false, "Item layout inside a import block";
+    nested_imports_single_line: NestedImportsSingleLine, false,
+        "Allow nested imports to be formatted on a single line";
     imports_granularity: ImportsGranularityConfig, false,
         "Merge or split imports to the provided granularity";
     group_imports: GroupImportsTacticConfig, false,
@@ -786,6 +788,7 @@ fn_single_line = false
 where_single_line = false
 imports_indent = "Block"
 imports_layout = "Mixed"
+nested_imports_single_line = false
 imports_granularity = "Preserve"
 group_imports = "Preserve"
 reorder_imports = true
@@ -879,6 +882,7 @@ fn_single_line = false
 where_single_line = false
 imports_indent = "Block"
 imports_layout = "Mixed"
+nested_imports_single_line = false
 imports_granularity = "Preserve"
 group_imports = "Preserve"
 reorder_imports = true

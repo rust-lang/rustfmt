@@ -1465,6 +1465,29 @@ use foo::{
 };
 ```
 
+## `nested_imports_single_line`
+
+Allow nested imports to be formatted on a single line
+
+- **Default value**: `false`
+- **Possible values**: `true`, `false`
+- **Stable**: No (tracking issue: [#7294](https://github.com/rust-lang/rustfmt/issues/7294))
+
+#### `false` (default):
+
+```rust
+use foo::{
+    bar::{baz, qux},
+    corge,
+};
+```
+
+#### `true`:
+
+```rust
+use foo::{bar::{baz, qux}, corge};
+```
+
 ## `indent_style`
 
 Indent on expressions or items.

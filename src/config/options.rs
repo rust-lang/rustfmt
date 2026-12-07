@@ -679,6 +679,7 @@ config_option_with_style_edition_default!(
     // Imports
     ImportsIndent, IndentStyle, _ => IndentStyle::Block;
     ImportsLayout, ListTactic, _ => ListTactic::Mixed;
+    NestedImportsSingleLine, bool, _ => false;
     ImportsGranularityConfig, ImportGranularity, _ => ImportGranularity::Preserve;
     GroupImportsTacticConfig, GroupImportsTactic, _ => GroupImportsTactic::Preserve;
     MergeImports, bool, _ => false;

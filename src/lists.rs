@@ -339,6 +339,7 @@ where
                 if (line_len > 0 && line_len + 1 + total_width > formatting.shape.width)
                     || prev_item_had_post_comment
                     || (formatting.nested
+                        && !formatting.config.nested_imports_single_line()
                         && (prev_item_is_nested_import || (!first && inner_item.contains("::"))))
                 {
                     result.push('\n');
