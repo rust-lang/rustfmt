@@ -27,25 +27,59 @@ pub fn config_type(_args: TokenStream, input: TokenStream) -> TokenStream {
     TokenStream::from(output)
 }
 
-/// Used to conditionally output the TokenStream for tests that need to be run on nightly only.
+/// Used to output the `TokenStream` for tests that need to run with nightly features.
+///
+/// When tests are run for the nightly profile (`CFG_RELEASE_CHANNEL=nightly`) the tests run
+/// without any changes. When tests run with the stable channels we set `RUSTC_BOOTSTRAP=true`
+/// to enable nightly features on that channel.
+///
+/// Most nightly-only test should be able to run on the stable channels with
+/// `RUSTC_BOOTSTRAP=true`, but in case there are issues that prevent the test from running
+/// correctly the stable test can be disabled by explicitly setting
+/// `#[nightly_only_test(disallow_stable)]`
 ///
 /// ```rust
 /// # use rustfmt_config_proc_macro::nightly_only_test;
 ///
+/// // This test will run on nightly as is and will run on stable with `RUSTC_BOOTSTRAP=1`.
 /// #[nightly_only_test]
 /// #[test]
 /// fn test_needs_nightly_rustfmt() {
 ///   assert!(true);
 /// }
+///
+/// // This test will only run when on the nightly channel.
+/// #[nightly_only_test(disallow_stable)]
+/// #[test]
+/// fn test_can_only_run_on_nightly_rustfmt() {
+///   assert!(true);
+/// }
 /// ```
 #[proc_macro_attribute]
-pub fn nightly_only_test(_args: TokenStream, input: TokenStream) -> TokenStream {
+pub fn nightly_only_test(args: TokenStream, input: TokenStream) -> TokenStream {
     // if CFG_RELEASE_CHANNEL is not set we default to nightly, hence why the default is true
     if option_env!("CFG_RELEASE_CHANNEL").map_or(true, |c| c == "nightly" || c == "dev") {
-        input
-    } else {
-        // output an empty token stream if CFG_RELEASE_CHANNEL is not set to "nightly" or "dev"
+        return input;
+    }
+
+    let mut disallow_stable = false;
+    if !args.is_empty() {
+        // Need to wrap in an `is_empty` check for syn < 2.0.18
+        let attr_parser = syn::meta::parser(|meta| {
+            if meta.path.is_ident("disallow_stable") {
+                disallow_stable = true;
+                Ok(())
+            } else {
+                Err(meta.error("unsupported attribute property"))
+            }
+        });
+        // Parse the args to set `disallow_stable`
+        parse_macro_input!(args with attr_parser);
+    }
+    if disallow_stable {
         TokenStream::from_str("").unwrap()
+    } else {
+        rustc_bootstrap_test(true, input)
     }
 }
 
