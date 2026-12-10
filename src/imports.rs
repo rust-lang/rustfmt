@@ -1047,7 +1047,7 @@ fn rewrite_nested_use_tree(
 
     let tactic = definitive_tactic(
         &list_items,
-        context.config.imports_layout(),
+        context.config.imports_layout().into(),
         Separator::Comma,
         remaining_width,
     );
