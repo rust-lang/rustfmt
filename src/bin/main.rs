@@ -455,9 +455,10 @@ fn print_usage_to_stdout(opts: &Options, reason: &str) {
     };
     let msg = format!("{sep}Format Rust code\n\nusage: rustfmt [options] <file>...");
     print!("{}", opts.usage(&msg));
+    // Match the indenting used by `Options::usage`.
     println!(
-        "    @path               Read newline separated options from the file at `path`. \
-        Can be specified more than once."
+        "    @path               Read newline separated options from the file at
+                        `path`. Can be specified more than once."
     );
 }
 
