@@ -139,7 +139,9 @@ fn print_config_writes_to_file() {
 fn this_file() -> String {
     let p = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let p = p.join("tests/rustfmt/main.rs");
-    p.into_os_string().into_string().expect("assumes UTF-8 path")
+    p.into_os_string()
+        .into_string()
+        .expect("assumes UTF-8 path")
 }
 
 // Can only run this test on nightly because the call to `file!` below
@@ -238,7 +240,8 @@ fn rustfmt_usage_text() {
         -V, --version       Show version information
         -h, --help [=TOPIC] Show this message or help about a specific topic:
                             `config`
-        @path               Read newline separated options from the file at `path`. Can be specified more than once.
+        @path               Read newline separated options from the file at
+                            `path`. Can be specified more than once.
     ");
     assert_eq!(exit_code, 0);
 }
@@ -300,7 +303,8 @@ fn rustfmt_nightly_usage_text() {
         -V, --version       Show version information
         -h, --help [=TOPIC] Show this message or help about a specific topic:
                             `config` or `file-lines`
-        @path               Read newline separated options from the file at `path`. Can be specified more than once.
+        @path               Read newline separated options from the file at
+                            `path`. Can be specified more than once.
     ");
     assert_eq!(exit_code, 0);
 }
