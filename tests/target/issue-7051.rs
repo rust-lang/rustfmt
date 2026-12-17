@@ -150,3 +150,13 @@ fn f() {
     use baz // foo
     ;
 }
+
+use quux /* a */ // b
+;
+use qux /* see http://example.com */;
+
+mod y {
+    use quux /* a */ // b
+    ;
+    use qux /* see http://example.com */;
+}

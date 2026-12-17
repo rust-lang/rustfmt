@@ -116,7 +116,7 @@ fn rewrite_reorderable_or_regroupable_items(
                 ";",
                 |item| item.span().lo(),
                 |item| {
-                    item.commented_span
+                    item.pre_semi_comment()
                         .map_or_else(|| item.span().hi(), |span| span.hi())
                 },
                 |_item| Ok("".to_owned()),

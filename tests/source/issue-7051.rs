@@ -187,3 +187,13 @@ fn f() {
     use baz // foo
     ;
 }
+
+use qux /* see http://example.com */;
+use quux /* a */ // b
+;
+
+mod y {
+    use qux /* see http://example.com */;
+    use quux /* a */ // b
+    ;
+}

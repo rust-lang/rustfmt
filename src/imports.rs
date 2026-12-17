@@ -13,7 +13,8 @@ use rustc_span::{
 };
 
 use crate::comment::{
-    combine_strs_with_missing_comments, contains_comment, recover_missing_comment_in_span,
+    CharClasses, combine_strs_with_missing_comments, contains_comment,
+    recover_missing_comment_in_span,
 };
 use crate::config::ImportGranularity;
 use crate::config::lists::*;
@@ -26,11 +27,17 @@ use crate::shape::Shape;
 use crate::sort::version_sort;
 use crate::source_map::SpanUtils;
 use crate::spanned::Spanned;
-use crate::utils::{
-    is_same_visibility, last_line_contains_single_line_comment, last_line_used_width, mk_sp,
-    rewrite_ident,
-};
+use crate::utils::{is_same_visibility, last_line_used_width, mk_sp, rewrite_ident};
 use crate::visitor::FmtVisitor;
+
+/// Returns true if the last comment in `snippet` is a line comment, which would swallow
+/// anything written after it on the same line.
+fn ends_with_line_comment(snippet: &str) -> bool {
+    CharClasses::new(snippet.chars())
+        .filter(|(kind, _)| kind.is_comment())
+        .last()
+        .is_some_and(|(_, c)| c == '\n')
+}
 
 /// Returns a name imported by a `use` declaration.
 /// E.g., returns `Ordering` for `std::cmp::Ordering` and `self` for `std::cmp::self`.
@@ -132,7 +139,8 @@ pub(crate) struct UseTree {
     // Should we have another struct for top-level use items rather than reusing this?
     visibility: Option<ast::Visibility>,
     attrs: Option<ast::AttrVec>,
-    pub(crate) commented_span: Option<Span>,
+    // Comments between the use tree and the trailing `;` of a top-level `use` item.
+    pre_semi_comment: Option<Span>,
 }
 
 impl PartialEq for UseTree {
@@ -342,6 +350,10 @@ impl fmt::Display for UseTree {
 }
 
 impl UseTree {
+    pub(crate) fn pre_semi_comment(&self) -> Option<Span> {
+        self.pre_semi_comment
+    }
+
     // Rewrite use tree with `use ` and a trailing `;`.
     pub(crate) fn rewrite_top_level(
         &self,
@@ -363,10 +375,7 @@ impl UseTree {
 
         let mut use_str = use_str;
         if !use_str.is_empty() {
-            if let Some(item_span) = self.commented_span {
-                let semi = context.snippet_provider.span_before_last(item_span, ";");
-                let get_span = mk_sp(self.span.hi(), semi);
-
+            if let Some(comment_span) = self.pre_semi_comment {
                 let used_width = last_line_used_width(
                     &use_str,
                     shape.indent.width(),
@@ -374,7 +383,7 @@ impl UseTree {
                 ) + 1;
 
                 let comment =
-                    recover_missing_comment_in_span(get_span, shape, context, used_width)?;
+                    recover_missing_comment_in_span(comment_span, shape, context, used_width)?;
                 use_str.push_str(&comment);
 
                 let line_width = last_line_used_width(
@@ -383,13 +392,11 @@ impl UseTree {
                     context.config.tab_spaces(),
                 );
 
-                if line_width + 1 > context.config.max_width() {
+                if line_width + 1 > context.config.max_width()
+                    || ends_with_line_comment(context.snippet(comment_span))
+                {
                     use_str.push_str(&shape.indent.to_string_with_newline(context.config));
                 }
-            }
-
-            if last_line_contains_single_line_comment(&use_str) {
-                use_str.push_str(&shape.indent.to_string_with_newline(context.config));
             }
             use_str.push(';');
         }
@@ -434,7 +441,7 @@ impl UseTree {
             list_item: None,
             visibility: None,
             attrs: None,
-            commented_span: None,
+            pre_semi_comment: None,
         }
     }
 
@@ -470,7 +477,7 @@ impl UseTree {
         visibility: Option<ast::Visibility>,
         opt_lo: Option<BytePos>,
         attrs: Option<ast::AttrVec>,
-        commented_span: Option<Span>,
+        item_span: Option<Span>,
     ) -> UseTree {
         let span = if let Some(lo) = opt_lo {
             mk_sp(lo, a.hi_span().hi())
@@ -478,10 +485,12 @@ impl UseTree {
             a.span()
         };
 
-        let commented_span = commented_span.filter(|item_span| {
-            let semi = context.snippet_provider.span_before_last(*item_span, ";");
-            contains_comment(context.snippet(mk_sp(a.hi_span().hi(), semi)))
-        });
+        let pre_semi_comment = item_span
+            .map(|item_span| {
+                let semi = context.snippet_provider.span_before_last(item_span, ";");
+                mk_sp(a.hi_span().hi(), semi)
+            })
+            .filter(|span| contains_comment(context.snippet(*span)));
 
         let mut result = UseTree {
             path: vec![],
@@ -489,7 +498,7 @@ impl UseTree {
             list_item,
             visibility,
             attrs,
-            commented_span,
+            pre_semi_comment,
         };
 
         let leading_modsep =
@@ -710,7 +719,7 @@ impl UseTree {
 
     fn has_comment(&self) -> bool {
         self.list_item.as_ref().map_or(false, ListItem::has_comment)
-            || self.commented_span.is_some()
+            || self.pre_semi_comment.is_some()
     }
 
     fn contains_comment(&self) -> bool {
@@ -783,7 +792,7 @@ impl UseTree {
                                 ImportGranularity::Item => self.attrs.clone(),
                                 _ => None,
                             },
-                            commented_span: None,
+                            pre_semi_comment: None,
                         });
                     }
                 }
@@ -1324,7 +1333,7 @@ mod test {
                                 list_item: None,
                                 visibility: None,
                                 attrs: None,
-                                commented_span: None,
+                                pre_semi_comment: None,
                             };
                         }
                         ' ' => {
@@ -1351,7 +1360,7 @@ mod test {
                     list_item: None,
                     visibility: None,
                     attrs: None,
-                    commented_span: None,
+                    pre_semi_comment: None,
                 }
             }
 
