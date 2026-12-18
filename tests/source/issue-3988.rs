@@ -9,5 +9,7 @@ mod a {
         #[reallylongattributethatwontberewritten]fn buz() -> () {}
 
         fn a() -> () {} fn b() -> () {}
+
+        #[inline] /** x */ fn gah() {}
     }
 }
