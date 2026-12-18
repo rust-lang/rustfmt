@@ -19,8 +19,8 @@ mod a {
 
         #[inline]
         /** x */
-        fn gah()
-        
+        fn gah(
+        )
         {
         }
     }
