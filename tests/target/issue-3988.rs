@@ -6,24 +6,21 @@ mod a {
         ///test
         fn foo() -> (){
         }
-        #[inline]
-        fn bar() -> (){
+        #[inline]        fn bar() -> (){
         }
         fn baz() -> (){
         }
-        #[reallylongattributethatwontberewritten]
-        fn buz() -> (){
+        #[reallylongattributethatwontberewritten]        fn buz() -> (){
         }
 
         fn a() -> (){
-        }
-        fn b() -> (){
+        }        fn b() -> (){
         }
 
         #[inline]
         /** x */
-        fn gah(
-        )
+        fn gah()
+        
         {
         }
     }

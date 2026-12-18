@@ -435,10 +435,22 @@ impl<'b, 'a: 'b> FmtVisitor<'a> {
             self.last_pos = source!(self, block.span).lo();
         } else {
             // We failed to rewrite the function signature so we need to just
-            // emit it verbatim. There may have been attributes before the
-            // signature in which case we want to also insert a newline before
-            // the indented signature.
-            self.format_missing_no_indent(source!(self, s).lo());
+            // emit it verbatim.
+
+            // There may have been a doc comment attribute that converted into
+            // a doc comment, so we check that and insert a newline if
+            // necessary.
+            let last_line_comment = self
+                .buffer
+                .rsplitn(2, '\n')
+                .next()
+                .map_or_default(|s| s.trim_start().starts_with("//"));
+            let no_newline = !self
+                .snippet(self.next_span(source!(self, s).lo()))
+                .contains('\n');
+            if last_line_comment && no_newline {
+                self.format_missing_no_indent(source!(self, s).lo());
+            }
             self.format_missing(source!(self, block.span).lo());
         }
 
