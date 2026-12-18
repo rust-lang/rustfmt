@@ -1,3 +1,10 @@
+// Suppress jemalloc target feature warnings from `linker_messages`. Prebuilt jemalloc from
+// rust-lang/rust CI uses older Apple clang toolchain that makes use of target features that were
+// renamed in newer LLVM (in the case of local Apple clang).
+#![cfg_attr(
+    all(target_os = "macos", target_arch = "aarch64"),
+    allow(linker_messages)
+)]
 #![feature(rustc_private)]
 
 use anyhow::{Result, format_err};
