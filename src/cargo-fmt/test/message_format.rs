@@ -2,7 +2,9 @@ use super::*;
 
 use rustfmt_config_proc_macro::{nightly_only_test, stable_only_test};
 
-#[nightly_only_test]
+// can't run on stable because the help text is created once via a LazyLock closure.
+// so it would conflict with invalid_message_format_stable
+#[nightly_only_test(disallow_stable)]
 #[test]
 fn invalid_message_format_nightly() {
     assert_eq!(

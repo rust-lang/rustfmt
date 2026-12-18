@@ -977,6 +977,18 @@ make_backup = false
         assert_eq!(config.style_edition(), StyleEdition::Edition2015);
     }
 
+    #[stable_only_test(rustc_bootstrap)]
+    #[test]
+    fn test_unstable_style_edition_in_toml_allowed_on_stable_with_rustc_bootstrap() {
+        let toml = r#"
+            style_edition = "2027"
+            edition = "2024"
+        "#;
+        let config = Config::from_toml(toml, Path::new("./rustfmt.toml")).unwrap();
+        assert_eq!(config.was_set().style_edition(), true);
+        assert_eq!(config.style_edition(), StyleEdition::Edition2027);
+    }
+
     #[nightly_only_test]
     #[test]
     fn test_unstable_style_edition_in_toml_allowed_on_nightly() {
@@ -1020,6 +1032,15 @@ make_backup = false
         // unstable option's can't be set from `rustfmt.toml`
         assert_eq!(config.was_set().unstable_features(), false);
         assert_eq!(config.unstable_features(), false);
+    }
+
+    #[stable_only_test(rustc_bootstrap)]
+    #[test]
+    fn test_unstable_from_toml_stable_with_rustc_bootstrap() {
+        let config =
+            Config::from_toml("unstable_features = true", Path::new("./rustfmt.toml")).unwrap();
+        assert_eq!(config.was_set().unstable_features(), true);
+        assert_eq!(config.unstable_features(), true);
     }
 
     #[test]
