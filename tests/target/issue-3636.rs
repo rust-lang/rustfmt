@@ -1,4 +1,5 @@
-//@ rustfmt-file_lines: [{"file":"tests/source/issue-3636.rs","range":[4,7]},{"file":"tests/target/issue-3636.rs","range":[3,6]}]
+//@ rustfmt-file_lines: [[5,8]]
+//@ rustfmt-target_file_lines: [[4,7]]
 
 fn foo() {
     let x = 42;

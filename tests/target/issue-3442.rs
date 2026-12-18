@@ -1,4 +1,4 @@
-//@ rustfmt-file_lines: [{"file":"tests/target/issue-3442.rs","range":[5,5]},{"file":"tests/target/issue-3442.rs","range":[8,8]}]
+//@ rustfmt-target_file_lines: [5,8]
 
 extern crate alpha; // comment 1
 extern crate beta; // comment 2
