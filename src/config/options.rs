@@ -1,8 +1,8 @@
 #![allow(unused_imports)]
 
-use std::collections::{HashSet, hash_set};
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::slice;
 use std::str::FromStr;
 
 use itertools::Itertools;
@@ -363,11 +363,14 @@ impl Default for EmitMode {
     }
 }
 
-/// A set of directories, files and modules that rustfmt should ignore.
+/// A list of directory and file globs that rustfmt should ignore.
+///
+/// Note that this includes both positive and negative globs, and thus is only
+/// stored as a list to preserve the ordering of the negation.
 #[derive(Default, Clone, Debug, PartialEq)]
 pub struct IgnoreList {
-    /// A set of path specified in rustfmt.toml.
-    path_set: HashSet<PathBuf>,
+    /// The list of globs specified in rustfmt.toml.
+    path_list: Vec<PathBuf>,
     /// A path to rustfmt.toml.
     rustfmt_toml_path: PathBuf,
 }
@@ -377,7 +380,7 @@ impl fmt::Display for IgnoreList {
         write!(
             f,
             "[{}]",
-            self.path_set
+            self.path_list
                 .iter()
                 .format_with(", ", |path, f| f(&format_args!(
                     "{}",
@@ -392,8 +395,8 @@ impl Serialize for IgnoreList {
     where
         S: Serializer,
     {
-        let mut seq = serializer.serialize_seq(Some(self.path_set.len()))?;
-        for e in &self.path_set {
+        let mut seq = serializer.serialize_seq(Some(self.path_list.len()))?;
+        for e in &self.path_list {
             seq.serialize_element(e)?;
         }
         seq.end()
@@ -405,9 +408,9 @@ impl<'de> Deserialize<'de> for IgnoreList {
     where
         D: Deserializer<'de>,
     {
-        struct HashSetVisitor;
-        impl<'v> Visitor<'v> for HashSetVisitor {
-            type Value = HashSet<PathBuf>;
+        struct VecVisitor;
+        impl<'v> Visitor<'v> for VecVisitor {
+            type Value = Vec<PathBuf>;
 
             fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str("a sequence of path")
@@ -417,15 +420,15 @@ impl<'de> Deserialize<'de> for IgnoreList {
             where
                 A: SeqAccess<'v>,
             {
-                let mut path_set = HashSet::new();
+                let mut path_list = Vec::new();
                 while let Some(elem) = seq.next_element()? {
-                    path_set.insert(elem);
+                    path_list.push(elem);
                 }
-                Ok(path_set)
+                Ok(path_list)
             }
         }
         Ok(IgnoreList {
-            path_set: deserializer.deserialize_seq(HashSetVisitor)?,
+            path_list: deserializer.deserialize_seq(VecVisitor)?,
             rustfmt_toml_path: PathBuf::new(),
         })
     }
@@ -433,10 +436,10 @@ impl<'de> Deserialize<'de> for IgnoreList {
 
 impl<'a> IntoIterator for &'a IgnoreList {
     type Item = &'a PathBuf;
-    type IntoIter = hash_set::Iter<'a, PathBuf>;
+    type IntoIter = slice::Iter<'a, PathBuf>;
 
     fn into_iter(self) -> Self::IntoIter {
-        self.path_set.iter()
+        self.path_list.iter()
     }
 }
 
