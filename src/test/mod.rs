@@ -469,21 +469,37 @@ fn idempotence_tests() {
     });
 }
 
-// Run rustfmt on itself. This operation must be idempotent. We also check that
-// no warnings are emitted.
-// Issue-3443: these tests require nightly
+// Run rustfmt on itself. This operation must be idempotent. We also check that no warnings are
+// emitted.
+//
+// We need to gate this on nightly-only, as we dogfood unstable formatting features too.
 #[nightly_only_test]
 #[test]
 fn self_tests() {
     init_log();
-    let mut files = get_test_files(Path::new("tests"), false);
-    let bin_directories = vec!["cargo-fmt", "git-rustfmt", "bin", "format-diff"];
-    for dir in bin_directories {
-        let mut path = PathBuf::from("src");
-        path.push(dir);
-        path.push("main.rs");
-        files.push(path);
-    }
+    let mut files = vec![];
+
+    // Allowlist specific `tests/` that we want to dogfood formatting on. Only try to dogfood
+    // "proper" source files, not text fixtures or snapshots.
+    let tests_sources = ["tests/rustfmt/main.rs", "tests/cargo-fmt/main.rs"].map(PathBuf::from);
+    files.extend(tests_sources);
+
+    // Canary: something is horribly wrong if we collect no tests from `tests/`.
+    assert!(
+        !files.is_empty(),
+        "we must have collected some formattable tests under `tests/`"
+    );
+
+    // Allowlist bin sources.
+    let bin_sources = [
+        "src/cargo-fmt/main.rs",
+        "src/git-rustfmt/main.rs",
+        "src/bin/main.rs",
+        "src/format-diff/main.rs",
+    ]
+    .map(PathBuf::from);
+    files.extend(bin_sources);
+
     // for crates that need to be included but lies outside src
     let external_crates = vec!["diff_check", "config_proc_macro", "ci"];
     for external_crate in external_crates {
