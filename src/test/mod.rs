@@ -469,9 +469,10 @@ fn idempotence_tests() {
     });
 }
 
-// Run rustfmt on itself. This operation must be idempotent. We also check that
-// no warnings are emitted.
-// Issue-3443: these tests require nightly
+// Run rustfmt on itself. This operation must be idempotent. We also check that no warnings are
+// emitted.
+//
+// We need to gate this on nightly-only, as we dogfood unstable formatting features too.
 #[nightly_only_test]
 #[test]
 fn self_tests() {
