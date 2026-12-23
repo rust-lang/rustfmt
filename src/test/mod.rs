@@ -477,7 +477,12 @@ fn idempotence_tests() {
 #[test]
 fn self_tests() {
     init_log();
-    let mut files = get_test_files(Path::new("tests"), false);
+    let mut files = vec![];
+
+    // Allowlist specific `tests/` that we want to dogfood formatting on. Only try to dogfood
+    // "proper" source files, not text fixtures or snapshots.
+    let tests_sources = ["tests/rustfmt/main.rs", "tests/cargo-fmt/main.rs"].map(PathBuf::from);
+    files.extend(tests_sources);
 
     // Canary: something is horribly wrong if we collect no tests from `tests/`.
     assert!(
