@@ -490,13 +490,16 @@ fn self_tests() {
         "we must have collected some formattable tests under `tests/`"
     );
 
-    let bin_directories = vec!["cargo-fmt", "git-rustfmt", "bin", "format-diff"];
-    for dir in bin_directories {
-        let mut path = PathBuf::from("src");
-        path.push(dir);
-        path.push("main.rs");
-        files.push(path);
-    }
+    // Allowlist bin sources.
+    let bin_sources = [
+        "src/cargo-fmt/main.rs",
+        "src/git-rustfmt/main.rs",
+        "src/bin/main.rs",
+        "src/format-diff/main.rs",
+    ]
+    .map(PathBuf::from);
+    files.extend(bin_sources);
+
     // for crates that need to be included but lies outside src
     let external_crates = vec!["diff_check", "config_proc_macro", "ci"];
     for external_crate in external_crates {
