@@ -1204,6 +1204,15 @@ pub(crate) fn find_comment_end(s: &str) -> Option<usize> {
     }
 }
 
+/// Returns `true` if the last comment in `snippet` is a line comment, which would swallow
+/// anything written after it on the same line.
+pub(crate) fn ends_with_line_comment(snippet: &str) -> bool {
+    CharClasses::new(snippet.chars())
+        .filter(|(kind, _)| kind.is_comment())
+        .last()
+        .is_some_and(|(_, c)| c == '\n')
+}
+
 /// Returns `true` if text contains any comment.
 pub(crate) fn contains_comment(text: &str) -> bool {
     CharClasses::new(text.chars()).any(|(kind, _)| kind.is_comment())
