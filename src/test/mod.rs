@@ -478,6 +478,13 @@ fn idempotence_tests() {
 fn self_tests() {
     init_log();
     let mut files = get_test_files(Path::new("tests"), false);
+
+    // Canary: something is horribly wrong if we collect no tests from `tests/`.
+    assert!(
+        !files.is_empty(),
+        "we must have collected some formattable tests under `tests/`"
+    );
+
     let bin_directories = vec!["cargo-fmt", "git-rustfmt", "bin", "format-diff"];
     for dir in bin_directories {
         let mut path = PathBuf::from("src");
