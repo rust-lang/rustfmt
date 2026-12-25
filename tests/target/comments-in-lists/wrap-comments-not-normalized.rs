@@ -140,3 +140,28 @@ fn main() {
         // inclusion pipeline, or according to the descriptions
     }
 }
+
+pub struct BlockComments {
+    /* 0x4C */ pub single: u32,
+    // padding
+    /* 0x50 */ pub after_line: u32,
+    /* 0x54 */
+    // following line
+    pub before_line: u32,
+    /* outer
+     * /* nested */
+     * end */
+    pub nested_multi: u32,
+    /* /* nested */ */
+    pub nested_single: u32,
+    /*code
+    /*code*/
+    if true {
+        println!("1");
+    }*/
+    pub nested_bare: u32,
+    /*/
+    b: u32,
+    */
+    pub slash_star_slash: u32,
+}
