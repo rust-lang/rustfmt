@@ -1541,6 +1541,9 @@ where
                 } else if chr == '*' && self.base.peek().map(RichChar::get_char) == Some('/') {
                     char_kind = FullCodeCharKind::InComment;
                     CharClassesStatus::BlockCommentClosing(deepness - 1)
+                } else if chr == '/' && self.base.peek().map(RichChar::get_char) == Some('*') {
+                    char_kind = FullCodeCharKind::InComment;
+                    CharClassesStatus::BlockCommentOpening(deepness + 1)
                 } else {
                     CharClassesStatus::StringInBlockComment(deepness)
                 }
@@ -1995,6 +1998,15 @@ mod test {
         );
         assert_eq!((CodeCharKind::Normal, 29, "\n"), iter.next().unwrap());
         assert_eq!(None, iter.next());
+    }
+
+    #[test]
+    fn ungrouped_comment_code_slices_quoted_nested_opener() {
+        for input in [r#"/* "/*" */ */"#, r#"/* see "/* example */" */"#] {
+            let mut iter = UngroupedCommentCodeSlices::new(input);
+            assert_eq!((CodeCharKind::Comment, 0, input), iter.next().unwrap());
+            assert_eq!(None, iter.next());
+        }
     }
 
     #[test]
