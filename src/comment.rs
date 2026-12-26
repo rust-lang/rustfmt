@@ -259,6 +259,17 @@ fn identify_comment(
     config: &Config,
     is_doc_comment: bool,
 ) -> RewriteResult {
+    identify_comment_inner(orig, block_style, shape, shape, config, is_doc_comment)
+}
+
+fn identify_comment_inner(
+    orig: &str,
+    block_style: bool,
+    first_group_shape: Shape,
+    line_shape: Shape,
+    config: &Config,
+    is_doc_comment: bool,
+) -> RewriteResult {
     let style = comment_style(orig, false);
 
     // Computes the byte length of line taking into account a newline if the line is part of a
@@ -304,96 +315,156 @@ fn identify_comment(
         (hbl, first_group_ending)
     }
 
-    let (has_bare_lines, first_group_ending) = match style {
+    let ((has_bare_lines, first_group_ending), has_same_line_comment) = match style {
         CommentStyle::DoubleSlash | CommentStyle::TripleSlash | CommentStyle::Doc => {
             let line_start = style.comment_prefix().trim_start();
-            consume_same_line_comments(style, orig, line_start)
+            (consume_same_line_comments(style, orig, line_start), false)
         }
         CommentStyle::Custom(opener) => {
             let trimmed_opener = opener.trim_end();
-            consume_same_line_comments(style, orig, trimmed_opener)
+            (
+                consume_same_line_comments(style, orig, trimmed_opener),
+                false,
+            )
         }
         // for a block comment, search for the closing symbol
         CommentStyle::DoubleBullet | CommentStyle::SingleBullet | CommentStyle::Exclamation => {
-            let closer = style.closer().trim_start();
-            let mut count = orig.matches(closer).count();
-            let mut closing_symbol_offset = 0;
-            let mut hbl = false;
-            let mut first = true;
-            for line in orig.lines() {
-                closing_symbol_offset += compute_len(&orig[closing_symbol_offset..], line);
-                let mut trimmed_line = line.trim_start();
-                if !trimmed_line.starts_with('*')
-                    && !trimmed_line.starts_with("//")
-                    && !trimmed_line.starts_with("/*")
-                {
-                    hbl = true;
-                }
+            let mut slices = UngroupedCommentCodeSlices::new(orig);
+            let first_comment = slices.next().map_or(orig, |(_, _, s)| s);
+            let mut first_group_ending = first_comment.len();
+            let mut has_same_line_comment = false;
 
-                // Remove opener from consideration when searching for closer
-                if first {
-                    let opener = style.opener().trim_end();
-                    trimmed_line = &trimmed_line[opener.len()..];
-                    first = false;
-                }
-                if trimmed_line.ends_with(closer) {
-                    count -= 1;
-                    if count == 0 {
+            if config.normalize_comments() && !block_style {
+                while let Some((kind, start, s)) = slices.next() {
+                    let (c_start, c_slice) = match kind {
+                        CodeCharKind::Normal if !s.contains('\n') && s.trim().is_empty() => {
+                            let Some((CodeCharKind::Comment, c_start, c_slice)) = slices.next()
+                            else {
+                                break;
+                            };
+                            (c_start, c_slice)
+                        }
+                        CodeCharKind::Comment => (start, s),
+                        _ => break,
+                    };
+                    has_same_line_comment = true;
+                    first_group_ending = c_start + c_slice.trim_end_matches(['\r', '\n']).len();
+                    if c_slice.ends_with('\n') {
                         break;
                     }
                 }
             }
-            (hbl, closing_symbol_offset)
+
+            let remaining = orig[first_group_ending..].trim_start();
+            let first_group = if remaining.is_empty()
+                || remaining.starts_with("//")
+                || remaining.starts_with("/*")
+            {
+                &orig[..first_group_ending]
+            } else {
+                has_same_line_comment = false;
+                orig
+            };
+            let hbl = first_group.lines().any(|line| {
+                let trimmed_line = line.trim_start();
+                !trimmed_line.starts_with('*')
+                    && !trimmed_line.starts_with("//")
+                    && !trimmed_line.starts_with("/*")
+            });
+            ((hbl, first_group.len()), has_same_line_comment)
         }
     };
 
     let (first_group, rest) = orig.split_at(first_group_ending);
     let rewritten_first_group =
         if !config.normalize_comments() && has_bare_lines && style.is_block_comment() {
-            trim_left_preserve_layout(first_group, shape.indent, config).unknown_error()?
-        } else if !config.normalize_comments()
-            && !config.wrap_comments()
-            && !(
-                // `format_code_in_doc_comments` should only take effect on doc comments,
-                // so we only consider it when this comment block is a doc comment block.
-                is_doc_comment && config.format_code_in_doc_comments()
-            )
+            trim_left_preserve_layout(first_group, line_shape.indent, config).unknown_error()?
+        } else if has_same_line_comment
+            || (!config.normalize_comments()
+                && !config.wrap_comments()
+                && !(
+                    // `format_code_in_doc_comments` should only take effect on doc comments,
+                    // so we only consider it when this comment block is a doc comment block.
+                    is_doc_comment && config.format_code_in_doc_comments()
+                ))
         {
-            light_rewrite_comment(first_group, shape.indent, config, is_doc_comment)
+            light_rewrite_comment(first_group, line_shape.indent, config, is_doc_comment)
         } else {
             rewrite_comment_inner(
                 first_group,
                 block_style,
                 style,
-                shape,
+                first_group_shape,
                 config,
                 is_doc_comment || style.is_doc_comment(),
             )?
         };
-    if rest.is_empty() {
-        Ok(rewritten_first_group)
+    let trimmed_rest = rest.trim_start();
+    if trimmed_rest.is_empty() {
+        return Ok(rewritten_first_group);
+    }
+
+    let leading_ws = &rest[..rest.len() - trimmed_rest.len()];
+    let is_same_line = !first_group.ends_with('\n') && !leading_ws.contains('\n');
+    let same_line_sep = if is_same_line
+        && !comment_style(&rewritten_first_group, false).is_line_comment()
+    {
+        let sep =
+            if (!config.wrap_comments() && !config.normalize_comments()) || leading_ws.is_empty() {
+                leading_ws
+            } else {
+                " "
+            };
+        Some(sep)
     } else {
-        identify_comment(
-            rest.trim_start(),
-            block_style,
-            shape,
-            config,
-            is_doc_comment,
-        )
-        .map(|rest_str| {
-            format!(
-                "{}\n{}{}{}",
-                rewritten_first_group,
-                // insert back the blank line
-                if has_bare_lines && style.is_line_comment() {
-                    "\n"
-                } else {
-                    ""
-                },
-                shape.indent.to_string(config),
-                rest_str
-            )
-        })
+        None
+    };
+
+    let next_shape = match same_line_sep {
+        Some(sep) => {
+            let (base_shape, first_group_trailing_width) = if rewritten_first_group.contains('\n') {
+                (
+                    line_shape,
+                    last_line_width(&rewritten_first_group, config.tab_spaces())
+                        .saturating_sub(line_shape.indent.width()),
+                )
+            } else {
+                (first_group_shape, unicode_str_width(&rewritten_first_group))
+            };
+            let sep_width = last_line_width(sep, config.tab_spaces());
+            base_shape.saturating_sub_width(first_group_trailing_width.saturating_add(sep_width))
+        }
+        None => line_shape,
+    };
+
+    let rest_str = identify_comment_inner(
+        trimmed_rest,
+        block_style,
+        next_shape,
+        line_shape,
+        config,
+        is_doc_comment,
+    )?;
+
+    if let Some(sep) = same_line_sep {
+        Ok(format!("{rewritten_first_group}{sep}{rest_str}"))
+    } else {
+        // insert back the blank lines
+        let blank_lines = if has_bare_lines && style.is_line_comment() {
+            Cow::Borrowed("\n")
+        } else if style.is_block_comment() && count_newlines(leading_ws) > 1 {
+            if comment_style(&rewritten_first_group, false).is_line_comment() {
+                Cow::Borrowed("\n")
+            } else {
+                Cow::Owned("\n".repeat(count_newlines(leading_ws) - 1))
+            }
+        } else {
+            Cow::Borrowed("")
+        };
+        Ok(format!(
+            "{rewritten_first_group}\n{blank_lines}{}{rest_str}",
+            line_shape.indent.to_string(config)
+        ))
     }
 }
 
@@ -1541,6 +1612,9 @@ where
                 } else if chr == '*' && self.base.peek().map(RichChar::get_char) == Some('/') {
                     char_kind = FullCodeCharKind::InComment;
                     CharClassesStatus::BlockCommentClosing(deepness - 1)
+                } else if chr == '/' && self.base.peek().map(RichChar::get_char) == Some('*') {
+                    char_kind = FullCodeCharKind::InComment;
+                    CharClassesStatus::BlockCommentOpening(deepness + 1)
                 } else {
                     CharClassesStatus::StringInBlockComment(deepness)
                 }
@@ -1995,6 +2069,32 @@ mod test {
         );
         assert_eq!((CodeCharKind::Normal, 29, "\n"), iter.next().unwrap());
         assert_eq!(None, iter.next());
+    }
+
+    #[test]
+    fn ungrouped_comment_code_slices_quoted_nested_opener() {
+        for input in [r#"/* "/*" */ */"#, r#"/* see "/* example */" */"#] {
+            let mut iter = UngroupedCommentCodeSlices::new(input);
+            assert_eq!((CodeCharKind::Comment, 0, input), iter.next().unwrap());
+            assert_eq!(None, iter.next());
+        }
+    }
+
+    #[test]
+    fn same_line_multiline_shape_base() {
+        let mut wrap_config: crate::config::Config = Default::default();
+        wrap_config.set().wrap_comments(true);
+
+        let input = "/* first comment 12345 */ /* second\n * line */ /* aaa bbb ccc */";
+        let expected = "/* first comment 12345 */ /* second\n     * line */ /* aaa bbb ccc */";
+        let comment = rewrite_comment(
+            input,
+            false,
+            Shape::legacy(50, Indent::new(4, 0)),
+            &wrap_config,
+        )
+        .unwrap();
+        assert_eq!(expected, comment);
     }
 
     #[test]

@@ -49,3 +49,28 @@ fn debug_function() {
 #[no_mangle] // Test this attribute is preserved.
 #[cfg_attr(rustfmt, rustfmt::skip)]
 pub static ISSUE_1284: [i32; 16] = [];
+
+pub struct BlankLines {
+    /* a */
+
+    /* b */
+    pub a_b: u32,
+
+    /* a */
+
+    // b
+    pub a_line: u32,
+
+    /* multi 1
+     * line 2 */
+
+    /* multi 2
+     * line 2 */
+    pub multi_multi: u32,
+
+    /* a */
+
+
+    /* b */
+    pub two_blank_lines: u32,
+}
