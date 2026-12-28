@@ -7,7 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
-itertools = "0.15.0"
+itertools = "0.16.0"
 toml = "1.1.5"
 
 [lints.clippy]
