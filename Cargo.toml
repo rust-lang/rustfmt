@@ -55,7 +55,7 @@ tracing = { version = "0.1.37", default-features = false, features = ["std", "at
 tracing-subscriber = { version = "0.3.17", features = ["env-filter"] }
 tracing-tree = "0.4.1"
 unicode-segmentation = "1.9"
-unicode-width = "0.1"
+unicode-width = "0.2"
 unicode-properties = { version = "0.1", default-features = false, features = ["general-category"] }
 
 rustfmt-config_proc_macro = { version = "0.3", path = "config_proc_macro" }
