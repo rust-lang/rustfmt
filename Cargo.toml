@@ -85,3 +85,7 @@ same_item_push = "deny"
 single_char_add_str = "deny"
 to_string_in_format_args = "deny"
 unconditional_recursion = "deny"
+
+# don't use `println!`/`eprintln!` directly because by default they will panic on a closed pipe.
+print_stdout = "deny"
+print_stderr = "deny"
