@@ -95,7 +95,7 @@ create_config! {
 
     // Imports
     imports_indent: ImportsIndent, false, "Indent of imports";
-    imports_layout: ImportsLayout, false, "Item layout inside a import block";
+    imports_layout: ImportsLayoutConfig, true, "Item layout inside a import block";
     imports_granularity: ImportsGranularityConfig, false,
         "Merge or split imports to the provided granularity";
     group_imports: GroupImportsTacticConfig, false,
@@ -2006,6 +2006,57 @@ make_backup = false
         fn test_wildcard_any_with_range() {
             assert!(!check_semver_version("*, <2.0.0", "1.0.0"));
             assert!(!check_semver_version("*, 1.0.0", "1.5.0"));
+        }
+    }
+
+    #[cfg(test)]
+    mod imports_layout {
+        use super::*;
+
+        #[stable_only_test]
+        #[test]
+        fn can_set_imports_layout_on_stable() {
+            let can_set_on_stable = |option: ImportsLayout| match option {
+                ImportsLayout::Vertical => true,
+                ImportsLayout::Horizontal => false,
+                ImportsLayout::HorizontalVertical => false,
+                ImportsLayout::Mixed => false,
+            };
+
+            for option in [
+                ImportsLayout::Vertical,
+                ImportsLayout::Horizontal,
+                ImportsLayout::HorizontalVertical,
+                ImportsLayout::Mixed,
+            ] {
+                let toml = format!(r#"imports_layout="{option}""#);
+                let config = Config::from_toml(&toml, Path::new("./rustfmt.toml")).unwrap();
+                if can_set_on_stable(option) {
+                    assert!(config.was_set().imports_layout());
+                    assert_eq!(config.imports_layout(), option);
+                } else {
+                    assert!(!config.was_set().imports_layout());
+                    // the default value, but it feels a little strange that currently user's
+                    // can't set the default value and can only set `ImportsLayout::Vertical`
+                    assert_eq!(config.imports_layout(), ImportsLayout::Mixed);
+                }
+            }
+        }
+
+        #[nightly_only_test]
+        #[test]
+        fn can_set_imports_layout_on_nightly() {
+            for option in [
+                ImportsLayout::Vertical,
+                ImportsLayout::Horizontal,
+                ImportsLayout::HorizontalVertical,
+                ImportsLayout::Mixed,
+            ] {
+                let toml = format!(r#"imports_layout="{option}""#);
+                let config = Config::from_toml(&toml, Path::new("./rustfmt.toml")).unwrap();
+                assert!(config.was_set().imports_layout());
+                assert_eq!(config.imports_layout(), option);
+            }
         }
     }
 }

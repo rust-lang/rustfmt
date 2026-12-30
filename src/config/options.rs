@@ -586,6 +586,33 @@ impl From<StyleEdition> for rustc_span::edition::Edition {
     }
 }
 
+/// Controls the layout of imports inside an  import block.
+#[config_type]
+pub(crate) enum ImportsLayout {
+    /// One item per row.
+    Vertical,
+    /// All items on one row.
+    #[unstable_variant]
+    Horizontal,
+    /// Try Horizontal layout, if that fails then vertical.
+    #[unstable_variant]
+    HorizontalVertical,
+    /// Pack as many items as possible per row over (possibly) many rows.
+    #[unstable_variant]
+    Mixed,
+}
+
+impl From<ImportsLayout> for ListTactic {
+    fn from(value: ImportsLayout) -> Self {
+        match value {
+            ImportsLayout::Vertical => Self::Vertical,
+            ImportsLayout::Horizontal => Self::Horizontal,
+            ImportsLayout::HorizontalVertical => Self::HorizontalVertical,
+            ImportsLayout::Mixed => Self::Mixed,
+        }
+    }
+}
+
 impl PartialOrd for StyleEdition {
     fn partial_cmp(&self, other: &StyleEdition) -> Option<std::cmp::Ordering> {
         // FIXME(ytmimi): Update `StyleEdition::Edition2027` logic when
@@ -678,7 +705,7 @@ config_option_with_style_edition_default!(
 
     // Imports
     ImportsIndent, IndentStyle, _ => IndentStyle::Block;
-    ImportsLayout, ListTactic, _ => ListTactic::Mixed;
+    ImportsLayoutConfig, ImportsLayout, _ => ImportsLayout::Mixed;
     ImportsGranularityConfig, ImportGranularity, _ => ImportGranularity::Preserve;
     GroupImportsTacticConfig, GroupImportsTactic, _ => GroupImportsTactic::Preserve;
     MergeImports, bool, _ => false;

@@ -1408,6 +1408,17 @@ Item layout inside a imports block
 
 - **Default value**: "Mixed"
 - **Possible values**: "Horizontal", "HorizontalVertical", "Mixed", "Vertical"
+  - Stable values: "Vertical"
+  - Unstable values: "Horizontal", "HorizontalVertical", "Mixed"
+  <!--
+  Technically `imports_layout` is marked as stable in the code but it feels odd to mark
+  it as stable if we've only stabilized a single variant. We don't currently have a way to
+  only stabilize a single variant without marking the entire option as stable.
+  Maybe that's something we need to look into, or should it just be marked as stable?
+
+  Also feels a little odd that user's can't set the default value on stable.
+  They can only set `Vertical`.
+  -->
 - **Stable**: No (tracking issue: [#3361](https://github.com/rust-lang/rustfmt/issues/3361))
 
 #### `"Mixed"` (default):
