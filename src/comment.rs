@@ -683,20 +683,32 @@ impl<'a> CommentRewrite<'a> {
             }
 
             self.result.push_str(&ib.opener);
-            match rewrite_string(
-                &ib.trimmed_block_as_string(),
-                &item_fmt,
-                self.max_width.saturating_sub(ib.indent),
-            ) {
+
+            let original_block = &ib.original_block_as_string();
+
+            // don't rewrite itemized block containing inline link
+            let should_rewrite_string = !is_inline_link(original_block);
+
+            let rewritten = (should_rewrite_string)
+                .then(|| {
+                    rewrite_string(
+                        &ib.trimmed_block_as_string(),
+                        &item_fmt,
+                        self.max_width.saturating_sub(ib.indent),
+                    )
+                })
+                .flatten();
+
+            match rewritten {
                 Some(s) => self.result.push_str(&Self::join_block(
                     &s,
                     &format!("{}{}", self.comment_line_separator, ib.line_start),
                 )),
                 None => self.result.push_str(&Self::join_block(
-                    &ib.original_block_as_string(),
+                    original_block,
                     &self.comment_line_separator,
                 )),
-            };
+            }
         }
 
         self.result.push_str(&self.closer);
